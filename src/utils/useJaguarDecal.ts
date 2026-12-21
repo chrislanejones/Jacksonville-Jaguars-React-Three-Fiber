@@ -1,61 +1,53 @@
 import * as THREE from "three";
 import { useEffect, useState } from "react";
 
-export function useJaguarDecal(isMobile: boolean = false) {
-  const [texture, setTexture] = useState<THREE.Texture | null>(null);
+const LOGO_URL = "/jacksonville-jaguars-logo-transparent.png";
+const LOGO_SCALE = 0.5; // share of the texture the logo covers
+
+/**
+ * Paints the logo into the middle of a square, transparent texture, once.
+ * Wrapped round a sphere, the middle of the texture is a single patch, so the
+ * logo appears once per orb rather than stretched round it.
+ */
+export function useJaguarDecal(isMobile: boolean) {
+  const [texture, setTexture] = useState<THREE.CanvasTexture | null>(null);
 
   useEffect(() => {
-    let disposed = false;
+    let tex: THREE.CanvasTexture | null = null;
+    let cancelled = false;
     const img = new Image();
-    img.src = "/jacksonville-jaguars-logo-transparent.png";
+    img.src = LOGO_URL;
 
-    img.onload = () => {
-      if (disposed) return;
+    img
+      .decode()
+      .then(() => {
+        if (cancelled) return;
+        const size = isMobile ? 1024 : 2048;
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return;
 
-      const canvasSize = isMobile ? 512 : 2048;
-      const canvas = document.createElement("canvas");
-      canvas.width = canvasSize;
-      canvas.height = canvasSize;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) return;
+        const aspect = img.naturalWidth / img.naturalHeight;
+        const w = aspect > 1 ? size * LOGO_SCALE : size * LOGO_SCALE * aspect;
+        const h = aspect > 1 ? w / aspect : size * LOGO_SCALE;
+        ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
 
-      ctx.clearRect(0, 0, canvasSize, canvasSize);
-
-      const scale = 0.5;
-      const aspect = img.width / img.height;
-      let drawW, drawH;
-      if (aspect > 1) {
-        drawW = canvasSize * scale;
-        drawH = drawW / aspect;
-      } else {
-        drawH = canvasSize * scale;
-        drawW = drawH * aspect;
-      }
-
-      const x = (canvasSize - drawW) / 2;
-      const y = (canvasSize - drawH) / 2;
-      ctx.drawImage(img, x, y, drawW, drawH);
-
-      const tex = new THREE.CanvasTexture(canvas);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = isMobile ? 4 : 16;
-      tex.generateMipmaps = true;
-      tex.needsUpdate = true;
-      tex.repeat.set(1.15, 1);
-      tex.offset.set((1 - tex.repeat.x) / 2, (1 - tex.repeat.y) / 2);
-
-      setTexture((prev) => {
-        prev?.dispose?.();
-        return tex;
+        tex = new THREE.CanvasTexture(canvas);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = isMobile ? 4 : 16;
+        // A sphere's UVs are twice as wide as they are tall; this evens it out
+        tex.repeat.set(1.15, 1);
+        tex.offset.set((1 - tex.repeat.x) / 2, 0);
+        setTexture(tex);
+      })
+      .catch(() => {
+        // Without the logo the orbs still work, just plain
       });
-    };
 
     return () => {
-      disposed = true;
-      setTexture((prev) => {
-        prev?.dispose?.();
-        return null;
-      });
+      cancelled = true;
+      tex?.dispose();
     };
   }, [isMobile]);
 

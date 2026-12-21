@@ -3,21 +3,18 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
-  publicDir: "public",
   build: {
     outDir: "dist",
     emptyOutDir: true,
-    chunkSizeWarningLimit: 1000,
-    rollupOptions: {
+    // Rapier ships its physics engine as inline WASM, so one large chunk is expected
+    chunkSizeWarningLimit: 2500,
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          three: ["three"],
-          "react-three": [
-            "@react-three/fiber",
-            "@react-three/drei",
-            "@react-three/rapier",
+        codeSplitting: {
+          groups: [
+            { name: "three", test: /node_modules[\\/]three[\\/]/ },
+            { name: "rapier", test: /node_modules[\\/]@(dimforge|react-three[\\/]rapier)[\\/]/ },
           ],
-          vendor: ["react", "react-dom"],
         },
       },
     },

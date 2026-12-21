@@ -1,34 +1,24 @@
 import { CuboidCollider } from "@react-three/rapier";
 
-export function Bounds({ size = 12 }: { size?: number }) {
-  const thickness = 0.5;
+const T = 2; // thick walls, so fast orbs can't tunnel through
 
+export interface BoxSize {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Invisible box round the visible area. Sizes are half-extents. */
+export function Bounds({ x, y, z }: BoxSize) {
   return (
-    <>
-      <CuboidCollider
-        args={[size, thickness, size]}
-        position={[0, -size - thickness, 0]}
-      />
-      <CuboidCollider
-        args={[size, thickness, size]}
-        position={[0, size + thickness, 0]}
-      />
-      <CuboidCollider
-        args={[thickness, size, size]}
-        position={[-size - thickness, 0, 0]}
-      />
-      <CuboidCollider
-        args={[thickness, size, size]}
-        position={[size + thickness, 0, 0]}
-      />
-      <CuboidCollider
-        args={[size, size, thickness]}
-        position={[0, 0, -size - thickness]}
-      />
-      <CuboidCollider
-        args={[size, size, thickness]}
-        position={[0, 0, size + thickness]}
-      />
-    </>
+    // Colliders don't resize in place, so rebuild them when the screen changes
+    <group key={`${x}-${y}-${z}`}>
+      <CuboidCollider args={[x + T, T, z + T]} position={[0, -y - T, 0]} />
+      <CuboidCollider args={[x + T, T, z + T]} position={[0, y + T, 0]} />
+      <CuboidCollider args={[T, y + T, z + T]} position={[-x - T, 0, 0]} />
+      <CuboidCollider args={[T, y + T, z + T]} position={[x + T, 0, 0]} />
+      <CuboidCollider args={[x + T, y + T, T]} position={[0, 0, -z - T]} />
+      <CuboidCollider args={[x + T, y + T, T]} position={[0, 0, z + T]} />
+    </group>
   );
 }
