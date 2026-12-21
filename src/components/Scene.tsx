@@ -46,8 +46,9 @@ export function Scene({ tilt }: { tilt: boolean }) {
       <Environment map={skyline} />
 
       <ambientLight intensity={1.25} />
+      {/* No distance falloff (decay 0), so keep this low or the glass washes out */}
       <spotLight
-        intensity={1.25}
+        intensity={0.4}
         angle={0.25}
         penumbra={1}
         decay={0}
