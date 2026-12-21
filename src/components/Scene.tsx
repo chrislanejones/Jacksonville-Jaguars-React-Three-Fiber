@@ -1,62 +1,72 @@
 import * as THREE from "three";
-import React, { useEffect, useState } from "react";
-import { useThree } from "@react-three/fiber";
-import { useTexture } from "@react-three/drei";
+import { lazy, Suspense, useMemo } from "react";
+import { Environment, PerspectiveCamera, useTexture } from "@react-three/drei";
 import { Physics } from "@react-three/rapier";
-import { EffectComposer, N8AO, SMAA } from "@react-three/postprocessing";
 import { Bounds } from "./Bounds";
 import { Pointer } from "./Pointer";
 import { Clump } from "./Clump";
+import { TiltGravity } from "./TiltGravity";
+import { isMobile } from "../utils/device";
+import { REST_GRAVITY } from "../utils/tilt";
+import { FOV, useView } from "../utils/useView";
 
-export function Scene() {
-  const skyline = useTexture("/JacksonvilleSkyline.jpg");
-  const scene = useThree((s) => s.scene);
-  const [sphereCount, setSphereCount] = useState(40);
-  const [isMobile, setIsMobile] = useState(false);
+const Effects = lazy(() => import("./Effects"));
 
-  useEffect(() => {
-    const mobile = window.innerWidth < 768;
-    setIsMobile(mobile);
-    setSphereCount(mobile ? 15 : 40);
-  }, []);
+const ORB_COUNT = isMobile ? 18 : 40;
 
-  useEffect(() => {
-    skyline.colorSpace = THREE.SRGBColorSpace;
-    skyline.mapping = THREE.EquirectangularReflectionMapping;
-    scene.environment = skyline;
-    scene.background = null;
-  }, [skyline, scene]);
+export function Scene({ tilt }: { tilt: boolean }) {
+  const view = useView();
+
+  // The skyline is only reflected and refracted, never shown directly
+  const skyline = useTexture("/JacksonvilleSkyline.jpg", (tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+  });
+
+  // Slightly inside the screen edge: orbs nearer the camera look bigger
+  const bounds = useMemo(
+    () => ({
+      x: Math.min(view.width / 2 - 0.6, 12),
+      y: view.height / 2 - 0.6,
+      z: 5,
+    }),
+    [view.width, view.height]
+  );
 
   return (
     <>
+      {/* Steps back on narrow screens so the whole clump always fits */}
+      <PerspectiveCamera
+        makeDefault
+        fov={FOV}
+        near={0.1}
+        far={80}
+        position={[0, 0, view.distance]}
+      />
+      <Environment map={skyline} />
+
       <ambientLight intensity={1.25} />
       <spotLight
         intensity={1.25}
         angle={0.25}
         penumbra={1}
+        decay={0}
         position={[30, 30, 30]}
-        castShadow
-        shadow-mapSize-width={isMobile ? 512 : 1024}
-        shadow-mapSize-height={isMobile ? 512 : 1024}
+        castShadow={!isMobile}
+        shadow-mapSize={[1024, 1024]}
       />
 
-      <Physics gravity={[0, -6, 0]}>
-        <Bounds size={12} />
-        <Pointer />
-        <Clump count={sphereCount} isMobile={isMobile} />
+      <Physics gravity={REST_GRAVITY} timeStep={1 / 60}>
+        <Bounds {...bounds} />
+        <Pointer width={view.width} height={view.height} />
+        <Clump count={ORB_COUNT} bounds={bounds} />
+        {tilt && <TiltGravity />}
       </Physics>
 
       {!isMobile && (
-        <EffectComposer enableNormalPass={false} multisampling={0}>
-          <N8AO
-            halfRes
-            aoRadius={1.6}
-            intensity={0.7}
-            aoSamples={6}
-            denoiseSamples={4}
-          />
-          <SMAA />
-        </EffectComposer>
+        <Suspense fallback={null}>
+          <Effects />
+        </Suspense>
       )}
     </>
   );
